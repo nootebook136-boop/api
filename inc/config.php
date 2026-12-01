@@ -8,49 +8,47 @@ $porta = (int) (getenv("DB_PORT") ?: 3306);
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-for ($tentativa = 1; $tentativa <= 3; $tentativa++) {
+try {
 
-    try {
+    $conexao = mysqli_init();
 
-        $conexao = mysqli_init();
+    mysqli_options($conexao, MYSQLI_OPT_CONNECT_TIMEOUT, 15);
 
-        mysqli_options($conexao, MYSQLI_OPT_CONNECT_TIMEOUT, 15);
+    mysqli_ssl_set(
+        $conexao,
+        null,
+        null,
+        "/etc/ssl/certs/ca-certificates.crt",
+        null,
+        null
+    );
 
-        mysqli_ssl_set($conexao, null, null, null, null, null);
+    mysqli_real_connect(
+        $conexao,
+        $host,
+        $usuario,
+        $senha,
+        $banco,
+        $porta,
+        null,
+        MYSQLI_CLIENT_SSL
+    );
 
-        mysqli_real_connect(
-            $conexao,
-            $host,
-            $usuario,
-            $senha,
-            $banco,
-            $porta,
-            null,
-            MYSQLI_CLIENT_SSL
-        );
+    $conexao->set_charset("utf8mb4");
 
-        $conexao->set_charset("utf8mb4");
+} catch (mysqli_sql_exception $e) {
 
-        break;
+    error_log("Código MySQL: " . $e->getCode());
+    error_log("Erro MySQL: " . $e->getMessage());
 
-    } catch (mysqli_sql_exception $e) {
+    http_response_code(500);
 
-        error_log("Erro MySQL: " . $e->getMessage());
+    echo json_encode([
+        "sucesso" => false,
+        "mensagem" => "Erro ao conectar ao banco de dados."
+    ], JSON_UNESCAPED_UNICODE);
 
-        if ($tentativa == 3 || !in_array($e->getCode(), [2002, 2003, 2006, 2013])) {
-
-            http_response_code(500);
-
-            echo json_encode([
-                "sucesso" => false,
-                "mensagem" => "Erro ao conectar ao banco de dados."
-            ], JSON_UNESCAPED_UNICODE);
-
-            exit;
-        }
-
-        sleep(2);
-    }
+    exit;
 }
 
 ?>
